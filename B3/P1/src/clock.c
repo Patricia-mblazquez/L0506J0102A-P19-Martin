@@ -58,10 +58,7 @@ static void Thclock (void *argument) {
 	horas = 0;
 	
 	osTimerStart(timerclock, 1000);
-	
-  while (1) {
-    osThreadYield();
-  }
+
 }
 
 
@@ -71,8 +68,7 @@ static void Thclock (void *argument) {
 
 int Init_Timerclock (void) {
  
-  param = 1;
-  timerclock = osTimerNew((osTimerFunc_t)&Timerclock_Callback, osTimerPeriodic, &param, NULL);
+	timerclock = osTimerNew((osTimerFunc_t)&Timerclock_Callback, osTimerPeriodic, NULL, NULL);
   
 	if (timerclock == NULL) {
     return -1;
