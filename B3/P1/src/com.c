@@ -9,6 +9,13 @@
 
 #include "com.h"
 #include <string.h>
+#include "Driver_USART.h"
+
+/*==========================================================
+=                           MACROS                          =
+==========================================================*/
+
+#define FLAG_UART_TX_DONE		0x01U
 
 /*==========================================================
 =                VARIABLES Y OBJETOS GLOBALES               =
@@ -20,7 +27,8 @@ osMessageQueueId_t q_COM;
 osThreadId_t tid_Thcom_Test;
 
 /*---- Inicialización del UART ----*/
-static UART_HandleTypeDef huart3;
+extern ARM_DRIVER_USART Driver_USART3;
+static ARM_DRIVER_USART *USARTdrv = &Driver_USART3;
 
 /*==========================================================
 =                  DECLARACIÓN DE FUNCIONES                 =
@@ -32,6 +40,7 @@ void Thcom_Test (void *argument);
 
 /*---- Inicialización del UART ----*/
 void UART_Init(void);
+static void USAR_Callback(uint32_t event);
 
 /*==========================================================
 =                  CREACIÓN DE COLA E HILOS                =
@@ -68,10 +77,13 @@ void Thcom (void *argument) {
 	
 	char mensaje[64];
 	
+	UART_Init();
+	
   while (1) {
     osMessageQueueGet(q_COM, mensaje, NULL, osWaitForever);
 		
-		HAL_UART_Transmit(&huart3, (uint8_t*)mensaje, strlen(mensaje), HAL_MAX_DELAY);
+		USARTdrv -> Send(mensaje, strlen(mensaje));
+		osThreadFlagsWait(FLAG_UART_TX_DONE, osFlagsWaitAll, osWaitForever); 
 		
   }
 }
@@ -79,7 +91,7 @@ void Thcom (void *argument) {
 void Thcom_Test (void *argument) {
 	(void)argument;
  
-	char mensaje[]= "Mensaje de prueba\r\n";
+	char mensaje[64]= "Mensaje de prueba\r\n";
 	
   while (1) {
     osMessageQueuePut(q_COM, mensaje, 0, 0);
@@ -93,26 +105,16 @@ void Thcom_Test (void *argument) {
 ==========================================================*/
 
 void UART_Init(void){
-	__HAL_RCC_GPIOD_CLK_ENABLE();
-	__HAL_RCC_USART3_CLK_ENABLE();
-	
-	GPIO_InitTypeDef GPIO_InitStruct;
-	
-	GPIO_InitStruct.Pin = GPIO_PIN_8 | GPIO_PIN_9;
-	GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
-	GPIO_InitStruct.Pull = GPIO_NOPULL;
-	GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
-	GPIO_InitStruct.Alternate = GPIO_AF7_USART3;
-	HAL_GPIO_Init(GPIOD, &GPIO_InitStruct);
-	
-	
-	huart3.Instance = USART3;
-	huart3.Init.BaudRate = 9600;
-	huart3.Init.WordLength = UART_WORDLENGTH_8B;
-	huart3.Init.StopBits = UART_STOPBITS_1;
-	huart3.Init.Parity = UART_PARITY_NONE;
-	huart3.Init.Mode = UART_MODE_TX_RX;
-	
-	HAL_UART_Init(&huart3);
+	USARTdrv->Initialize(USAR_Callback);
+	USARTdrv->PowerControl(ARM_POWER_FULL);
+	USARTdrv->Control(ARM_USART_MODE_ASYNCHRONOUS | ARM_USART_DATA_BITS_8 | ARM_USART_PARITY_NONE | 
+			ARM_USART_STOP_BITS_1 | ARM_USART_FLOW_CONTROL_NONE, 9600); 
+	USARTdrv->Control(ARM_USART_CONTROL_TX, 1);
+	USARTdrv->Control(ARM_USART_CONTROL_RX, 1);
 }
 
+static void USAR_Callback(uint32_t event){
+	if(event & ARM_USART_EVENT_SEND_COMPLETE){
+		osThreadFlagsSet(tid_Thcom, FLAG_UART_TX_DONE);
+	}
+}
