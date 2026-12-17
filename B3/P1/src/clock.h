@@ -2,11 +2,10 @@
 #ifndef CLOCK_H
 #define CLOCK_H
 
+/*----------------- INCLUDES NECESARIOS -----------------*/
 #include "cmsis_os2.h"
 
 /*----------------- VARIABLES GLOBALES -----------------*/
-
-extern osThreadId_t tid_Thclock;                        // thread id
 
 extern volatile uint32_t segundos;
 extern volatile uint32_t minutos;

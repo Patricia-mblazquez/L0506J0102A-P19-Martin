@@ -36,7 +36,7 @@
 /**** Creación de los Thread y Colas ****/
 osThreadId_t tid_Th_LCD;  
 osThreadId_t tid_Th_LCD_test; 
-static osMessageQueueId_t q_lcd;
+osMessageQueueId_t q_lcd;
 
 /**** Inicialización del SPI ****/
 extern ARM_DRIVER_SPI Driver_SPI1;
@@ -98,12 +98,6 @@ int Init_Th_LCD (void) {
   if (tid_Th_LCD == NULL) {
     return(-1);
   }
-	
-	// Crear el hilo de test
-	tid_Th_LCD_test = osThreadNew(Th_LCD_test, NULL, NULL);
-  if (tid_Th_LCD_test == NULL) {
-    return(-1);
-  }
  
   return(0);
 }
@@ -126,43 +120,18 @@ static void Th_LCD (void *argument) {
 			Escribe_L1(msg.Buf);
 		} else if(msg.linea == 2){
 			Escribe_L2(msg.Buf);
+			
+			if (msg.subrayado == 1) {          // Subrayar HH (columnas 0 a 11)
+        for (uint8_t x = 0; x <= 11; x++) buffer[384 + x] |= 0x10;
+        LCD_update();
+      } else if (msg.subrayado == 2) {   // Subrayar MM (columnas 15 a 26)
+        for (uint8_t x = 15; x <= 26; x++) buffer[384 + x] |= 0x10;
+        LCD_update();
+      } else if (msg.subrayado == 3) {   // Subrayar SS (columnas 30 a 41)
+        for (uint8_t x = 30; x <= 41; x++) buffer[384 + x] |= 0x10;
+        LCD_update();
+			}
 		}
-  }
-}
-
-/******** Thread de TEST ********/ 
-static void Th_LCD_test (void *argument) {
- (void)argument;
-	MSGQUEUE_LCD_t msg;
-	uint8_t contador = 0;
-	
-  while (1) {
-		// Esperar 1 segundo
-		osDelay(1000);
-		
-		// Alternar diferentes mensajes
-		switch (contador % 4){
-			case 0:
-				strcpy((char*)msg.Buf, "SBM - Practica 3");
-				msg.linea = 1;
-				break;
-			case 1:
-				strcpy((char*)msg.Buf, "Escritura en LCD");
-				msg.linea = 2;
-				break;
-			case 2:
-				strcpy((char*)msg.Buf, "Mensaje de prueba");
-				msg.linea = 1;
-				break;
-			case 3:
-				strcpy((char*)msg.Buf, "Linea 2 cambiada");
-				msg.linea = 2;
-				break;
-		}
-		contador++;
-		
-		// Enviar el mensaje a la cola
-		osMessageQueuePut(q_lcd, &msg, 0U, 10U);
   }
 }
 
@@ -178,7 +147,7 @@ void LCD_Reset(void){
 	SPIdrv->Initialize(cb_spi);
 	SPIdrv->PowerControl(ARM_POWER_FULL);
 	SPIdrv->Control(ARM_SPI_MODE_MASTER | ARM_SPI_CPOL1_CPHA1 | 
-		ARM_SPI_MSB_LSB |	ARM_SPI_DATA_BITS(8), 20000000); 		//poner a 1MHz para ver mejor todo en el analizador logico 1000000 el correcto es de: 20000000
+		ARM_SPI_MSB_LSB |	ARM_SPI_DATA_BITS(8), 20000000);
 	SPIdrv->Control(ARM_SPI_CONTROL_SS, ARM_SPI_SS_INACTIVE);
 	
 	// PASO 2: Configurar los pines de GPIO (RESET, A0, CS)
@@ -406,72 +375,122 @@ void Escribe_L2(uint8_t *cadena){
 }
 
 /*==========================================================
+=                       HILO DE TEST                       =
+==========================================================*/
+
+int Init_Th_LCD_Test (void) {
+	
+	// Crear el hilo de test
+	tid_Th_LCD_test = osThreadNew(Th_LCD_test, NULL, NULL);
+  if (tid_Th_LCD_test == NULL) {
+    return(-1);
+  }
+ 
+  return(0);
+}
+
+static void Th_LCD_test (void *argument) {
+ (void)argument;
+	MSGQUEUE_LCD_t msg;
+	uint8_t contador = 0;
+	
+  while (1) {
+		// Esperar 1 segundo
+		osDelay(1000);
+		
+		// Alternar diferentes mensajes
+		switch (contador % 4){
+			case 0:
+				strcpy((char*)msg.Buf, "SBM - Bloque 3");
+				msg.linea = 1;
+				break;
+			case 1:
+				strcpy((char*)msg.Buf, "Escritura en LCD");
+				msg.linea = 2;
+				break;
+			case 2:
+				strcpy((char*)msg.Buf, "Mensaje de prueba");
+				msg.linea = 1;
+				break;
+			case 3:
+				strcpy((char*)msg.Buf, "Linea 2 cambiada");
+				msg.linea = 2;
+				break;
+		}
+		contador++;
+		
+		// Enviar el mensaje a la cola
+		osMessageQueuePut(q_lcd, &msg, 0U, 10U);
+  }
+}
+
+/*==========================================================
 =                   EJEMPLOS PARA IMPRIMIR                  =
 ==========================================================*/
 
-/*------- Imprime un cuadrado en la parte superior izquierda -------*/
-static void LCD_buffer_square(void){
-	
-	for(int i=0; i<512; i++){
-		buffer[i] = 0x00; 	// Limpiar todo el buffer
-	}
-	
-	for(int i=0; i<8; i++){
-		buffer[i] = 0xFF; 
-	}
-	
-	LCD_update();
-}
+///*------- Imprime un cuadrado en la parte superior izquierda -------*/
+//static void LCD_buffer_square(void){
+//	
+//	for(int i=0; i<512; i++){
+//		buffer[i] = 0x00; 	// Limpiar todo el buffer
+//	}
+//	
+//	for(int i=0; i<8; i++){
+//		buffer[i] = 0xFF; 
+//	}
+//	
+//	LCD_update();
+//}
 
-/*------- Escribir la letra 'A' en la página 0 (parte superior) -------*/
-static void LCD_buffer_A_up (void){
-	
-	for(int i=0; i<512; i++){
-		buffer[i] = 0x00; 	// Limpiar todo el buffer
-	}
-	
-	buffer[0] = 0x00;
-	buffer[1] = 0x78;
-	buffer[2] = 0x24;
-	buffer[3] = 0x22;
-	buffer[4] = 0x22;
-	buffer[5] = 0x24;
-	buffer[6] = 0x78;
-	buffer[7] = 0x00;
-	
-	LCD_update();
-}
+///*------- Escribir la letra 'A' en la página 0 (parte superior) -------*/
+//static void LCD_buffer_A_up (void){
+//	
+//	for(int i=0; i<512; i++){
+//		buffer[i] = 0x00; 	// Limpiar todo el buffer
+//	}
+//	
+//	buffer[0] = 0x00;
+//	buffer[1] = 0x78;
+//	buffer[2] = 0x24;
+//	buffer[3] = 0x22;
+//	buffer[4] = 0x22;
+//	buffer[5] = 0x24;
+//	buffer[6] = 0x78;
+//	buffer[7] = 0x00;
+//	
+//	LCD_update();
+//}
 
-/*------- Escribir la letra 'A' en la página 3 (parte inferior) -------*/
-static void LCD_buffer_A_down (void){
-	for(int i=0; i<512; i++){
-		buffer[i] = 0x00; 	// Limpiar todo el buffer
-	}
-	
-	buffer[384] = 0x00;
-	buffer[385] = 0x78;
-	buffer[386] = 0x24;
-	buffer[387] = 0x22;
-	buffer[388] = 0x22;
-	buffer[389] = 0x24;
-	buffer[390] = 0x78;
-	buffer[391] = 0x00;
-	
-	LCD_update();
-}
+///*------- Escribir la letra 'A' en la página 3 (parte inferior) -------*/
+//static void LCD_buffer_A_down (void){
+//	for(int i=0; i<512; i++){
+//		buffer[i] = 0x00; 	// Limpiar todo el buffer
+//	}
+//	
+//	buffer[384] = 0x00;
+//	buffer[385] = 0x78;
+//	buffer[386] = 0x24;
+//	buffer[387] = 0x22;
+//	buffer[388] = 0x22;
+//	buffer[389] = 0x24;
+//	buffer[390] = 0x78;
+//	buffer[391] = 0x00;
+//	
+//	LCD_update();
+//}
 
-/*------- Dibujar barra que ocupa el alto del LCD -------*/
-static void LCD_buffer_progress_bar(void){
-	static int ancho_barra = 0; 
-	if (ancho_barra < 128) { 
-		buffer[ancho_barra]       = 0xFF; // Pinta 8 píxeles en la Pág 0 (arriba)
-		buffer[ancho_barra + 128] = 0xFF; // Pinta 8 píxeles en la Pág 1
-		buffer[ancho_barra + 256] = 0xFF; // Pinta 8 píxeles en la Pág 2
-		buffer[ancho_barra + 384] = 0xFF; // Pinta 8 píxeles en la Pág 3 (abajo)
-            
-		ancho_barra++;
-   }
-	
-	LCD_update();
-}
+///*------- Dibujar barra que ocupa el alto del LCD -------*/
+//static void LCD_buffer_progress_bar(void){
+//	static int ancho_barra = 0; 
+//	if (ancho_barra < 128) { 
+//		buffer[ancho_barra]       = 0xFF; // Pinta 8 píxeles en la Pág 0 (arriba)
+//		buffer[ancho_barra + 128] = 0xFF; // Pinta 8 píxeles en la Pág 1
+//		buffer[ancho_barra + 256] = 0xFF; // Pinta 8 píxeles en la Pág 2
+//		buffer[ancho_barra + 384] = 0xFF; // Pinta 8 píxeles en la Pág 3 (abajo)
+//            
+//		ancho_barra++;
+//   }
+//	
+//	LCD_update();
+//}
 

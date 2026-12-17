@@ -7,7 +7,15 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-/*----------------- TIPOS DE DATOS (STRUCTS) -----------------*/
+/*----------------- MACROS -----------------*/
+#define UP    	1
+#define RIGHT 	2
+#define DOWN  	3
+#define LEFT  	4
+#define CENTER 	5
+
+/*----------------- TIPOS DE DATOS -----------------*/
+/* Estructuras */
 typedef struct {
     uint8_t gesto;
     bool    es_larga;
@@ -18,5 +26,6 @@ extern osMessageQueueId_t q_joy;
 
 /*----------------- FUNCIONES PÚBLICAS -----------------*/
 int Init_Thjoy(void);
+int Init_Thjoy_Test(void);
 
 #endif 

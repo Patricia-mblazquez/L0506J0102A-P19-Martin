@@ -30,13 +30,6 @@
 
 #define PINS_JOYSTICK (PIN_UP | PIN_RIGHT | PIN_DOWN | PIN_LEFT | PIN_CENTER)
 
-// Gestos
-#define UP    	1
-#define RIGHT 	2
-#define DOWN  	3
-#define LEFT  	4
-#define CENTER 	5
-
 // Flag usados
 #define FLAG_EXTI    			0x01
 #define FLAG_REBOTE	0x02
@@ -52,7 +45,7 @@
 
 /*---- Hilos y colas ----*/
 osThreadId_t tid_Thjoy;                
-static osThreadId_t tid_Thjoy_Test;
+osThreadId_t tid_Thjoy_Test;
 osMessageQueueId_t q_joy;
 
 /*---- Timers ----*/
@@ -95,7 +88,7 @@ static void Tim_Long_Callback (void const *arg);
 int Init_Thjoy(void){
 	
 	// Crear la cola de mensajes
-	q_joy = osMessageQueueNew(10, sizeof(mensaje_joystick), NULL);
+	q_joy = osMessageQueueNew(3, sizeof(mensaje_joystick), NULL);
 	if (q_joy == NULL) {
 		return (-1);
 	}
@@ -115,12 +108,6 @@ int Init_Thjoy(void){
 	// Crear el hilo principal del joystick
 	tid_Thjoy = osThreadNew(Thjoy, NULL, NULL);
 	if (tid_Thjoy == NULL) {
-		return(-1);
-	}
-	
-	// Crear el hilo de test del joystick
-	tid_Thjoy_Test = osThreadNew(Thjoy_Test, NULL, NULL);
-	if (tid_Thjoy_Test == NULL) {
 		return(-1);
 	}
 	
@@ -186,18 +173,6 @@ static void Thjoy (void *argument) {
 						
 			}
 		}    
-	}
-}
-
-/******** Thread de Test ********/
-static void Thjoy_Test(void *argument) {
-	(void)argument;
-	mensaje_joystick rx;
-	
-	while (1) {
-		if (osMessageQueueGet(q_joy, &rx, NULL, osWaitForever) == osOK) {
-			debug_joy_rx = rx;
-		}
 	}
 }
 
@@ -273,3 +248,28 @@ static void Tim_Long_Callback (void const *arg) {
 	osThreadFlagsSet(tid_Thjoy, FLAG_LARGO);
 }
 
+/*==========================================================
+=                       HILO DE TEST                       =
+==========================================================*/
+
+int Init_Thjoy_Test(void){
+	
+	// Crear el hilo de test del joystick
+	tid_Thjoy_Test = osThreadNew(Thjoy_Test, NULL, NULL);
+	if (tid_Thjoy_Test == NULL) {
+		return(-1);
+	}
+	
+	return 0;
+}
+
+static void Thjoy_Test(void *argument) {
+	(void)argument;
+	mensaje_joystick rx;
+	
+	while (1) {
+		if (osMessageQueueGet(q_joy, &rx, NULL, osWaitForever) == osOK) {
+			debug_joy_rx = rx;
+		}
+	}
+}

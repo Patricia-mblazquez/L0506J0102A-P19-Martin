@@ -15,7 +15,6 @@
 
 osThreadId_t tid_Thclock;
 static osTimerId_t timerclock;
-static uint32_t param;
 
 volatile uint32_t segundos;
 volatile uint32_t minutos;
@@ -68,7 +67,7 @@ static void Thclock (void *argument) {
 
 int Init_Timerclock (void) {
  
-	timerclock = osTimerNew((osTimerFunc_t)&Timerclock_Callback, osTimerPeriodic, NULL, NULL);
+  timerclock = osTimerNew((osTimerFunc_t)&Timerclock_Callback, osTimerPeriodic, NULL, NULL);
   
 	if (timerclock == NULL) {
     return -1;
